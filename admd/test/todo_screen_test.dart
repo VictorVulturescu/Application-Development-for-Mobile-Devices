@@ -4,6 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  // SnackBar may also use a Dismissible internally; count only todo rows.
+  final todoRows = find.ancestor(
+    of: find.byType(TodoTile),
+    matching: find.byType(Dismissible),
+  );
   testWidgets('Todo tab adds trimmed tasks and toggles them independently', (
     tester,
   ) async {
@@ -60,11 +65,11 @@ void main() {
     );
     await tester.drag(middle, const Offset(600, 0));
     await tester.pumpAndSettle();
-    expect(find.byType(Dismissible), findsNWidgets(3));
+    expect(todoRows, findsNWidgets(3));
     await tester.drag(middle, const Offset(-600, 0));
     await tester.pumpAndSettle();
     expect(find.text('Middle'), findsNothing);
-    expect(find.byType(Dismissible), findsNWidgets(2));
+    expect(todoRows, findsNWidgets(2));
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
     final tiles = tester
@@ -87,6 +92,6 @@ void main() {
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
     expect(find.text('Last'), findsOneWidget);
-    expect(find.byType(Dismissible), findsOneWidget);
+    expect(todoRows, findsOneWidget);
   });
 }

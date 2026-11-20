@@ -44,9 +44,8 @@ class _TodoScreenState extends State<TodoScreen> {
   // Lab 3, Task III - Bug 1 fixed: indices must stay below the length.
   int _countDone() {
     var done = 0;
-    // Bug <=; should be <
-    for (var i = 0; i <= _items.length; i++) {
-      done += _items[i].done.value ? 1 : 0; // breakpoint
+    for (var i = 0; i < _items.length; i++) {
+      done += _items[i].done.value ? 1 : 0;
     }
     return done;
   }
