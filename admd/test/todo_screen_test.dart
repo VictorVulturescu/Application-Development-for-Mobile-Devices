@@ -1,17 +1,73 @@
-import 'package:admd/main.dart';
+import 'package:admd/api/todo_api.dart';
+import 'package:admd/models/todo.dart';
+import 'package:dio/dio.dart';
 import 'package:admd/screens/todo_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+class EmptyTodoApi extends TodoApi {
+  @override
+  Future<List<Todo>> fetchTodos({
+    bool demoFailure = false,
+    RetryLog? onLog,
+    CancelToken? cancelToken,
+  }) async => [];
+}
+
+class LoadedTodoApi extends TodoApi {
+  @override
+  Future<List<Todo>> fetchTodos({
+    bool demoFailure = false,
+    RetryLog? onLog,
+    CancelToken? cancelToken,
+  }) async {
+    onLog?.call('Attempt 1/5');
+    if (demoFailure) throw StateError('Demo failed');
+    return [
+      const Todo(userId: 1, id: 1, title: 'Loaded task', completed: true),
+    ];
+  }
+}
+
 void main() {
+  testWidgets('Loaded todos render and failed demo preserves them', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(home: TodoScreen(api: LoadedTodoApi())),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Loaded task'), findsNothing);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    await tester.tap(find.text('Load todos'));
+    await tester.pumpAndSettle();
+    expect(find.text('Loaded task'), findsOneWidget);
+    expect(
+      tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+      isTrue,
+    );
+    await tester.tap(find.text('Demo failed request'));
+    await tester.pumpAndSettle();
+    expect(find.text('Could not load todos. Try again.'), findsOneWidget);
+    expect(find.text('Loaded task'), findsOneWidget);
+    expect(find.text('Attempt 1/5'), findsOneWidget);
+    await tester.tap(find.text('Load todos'));
+    await tester.pumpAndSettle();
+    expect(find.text('Could not load todos. Try again.'), findsNothing);
+    expect(find.text('Loaded task'), findsOneWidget);
+  });
+  // SnackBar may also use a Dismissible internally; count only todo rows.
+  final todoRows = find.ancestor(
+    of: find.byType(TodoTile),
+    matching: find.byType(Dismissible),
+  );
   testWidgets('Todo tab adds trimmed tasks and toggles them independently', (
     tester,
   ) async {
-    await tester.pumpWidget(const MyApp());
-    await tester.tap(find.text('Todo'));
+    await tester.pumpWidget(MaterialApp(home: TodoScreen(api: EmptyTodoApi())));
     await tester.pumpAndSettle();
 
-    expect(find.text('No todos yet. Add your first task.'), findsOneWidget);
+    expect(find.text('No todos yet. Tap Load todos or add your first task.'), findsOneWidget);
     await tester.enterText(find.byType(TextField), '   ');
     await tester.tap(find.byTooltip('Add todo'));
     await tester.pumpAndSettle();
@@ -46,7 +102,8 @@ void main() {
   testWidgets('Swipe and undo preserve row order and checked state', (
     tester,
   ) async {
-    await tester.pumpWidget(const MaterialApp(home: TodoScreen()));
+    await tester.pumpWidget(MaterialApp(home: TodoScreen(api: EmptyTodoApi())));
+    await tester.pumpAndSettle();
     for (final title in ['First', 'Middle', 'Last']) {
       await tester.enterText(find.byType(TextField), title);
       await tester.tap(find.byTooltip('Add todo'));
@@ -60,11 +117,11 @@ void main() {
     );
     await tester.drag(middle, const Offset(600, 0));
     await tester.pumpAndSettle();
-    expect(find.byType(Dismissible), findsNWidgets(3));
+    expect(todoRows, findsNWidgets(3));
     await tester.drag(middle, const Offset(-600, 0));
     await tester.pumpAndSettle();
     expect(find.text('Middle'), findsNothing);
-    expect(find.byType(Dismissible), findsNWidgets(2));
+    expect(todoRows, findsNWidgets(2));
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
     final tiles = tester
@@ -83,10 +140,10 @@ void main() {
       );
       await tester.pumpAndSettle();
     }
-    expect(find.text('No todos yet. Add your first task.'), findsOneWidget);
+    expect(find.text('No todos yet. Tap Load todos or add your first task.'), findsOneWidget);
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
     expect(find.text('Last'), findsOneWidget);
-    expect(find.byType(Dismissible), findsOneWidget);
+    expect(todoRows, findsOneWidget);
   });
 }

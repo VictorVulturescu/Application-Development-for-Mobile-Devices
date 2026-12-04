@@ -1,7 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:dio/dio.dart';
 
-class Todo {
-  Todo(this.title) : id = _nextId++;
+import '../api/todo_api.dart';
+import '../models/todo.dart' as model;
+
+class TodoEntry {
+  TodoEntry(this.title) : id = _nextId++;
+
+  TodoEntry.fromModel(model.Todo todo) : id = todo.id, title = todo.title {
+    done.value = todo.completed;
+    if (_nextId <= id) _nextId = id + 1;
+  }
 
   static int _nextId = 0;
   final int id;
@@ -11,23 +20,62 @@ class Todo {
 }
 
 class TodoScreen extends StatefulWidget {
-  const TodoScreen({super.key});
+  const TodoScreen({super.key, this.api});
+
+  final TodoApi? api;
 
   @override
   State<TodoScreen> createState() => _TodoScreenState();
 }
 
 class _TodoScreenState extends State<TodoScreen> {
-  final _items = <Todo>[];
-  final _removed = <Todo>{};
+  final _items = <TodoEntry>[];
+  final _removed = <TodoEntry>{};
   final _input = TextEditingController();
   final _scroll = ScrollController();
+
+  late final TodoApi _api = widget.api ?? TodoApi();
+  final _cancel = CancelToken();
+  final _logs = <String>[];
+  bool _loading = false;
+  String? _error;
+
+  Future<void> _load({bool demoFailure = false}) async {
+    setState(() {
+      _loading = true;
+      _error = null;
+      _logs.clear();
+    });
+    try {
+      final todos = await _api.fetchTodos(
+        demoFailure: demoFailure,
+        cancelToken: _cancel,
+        onLog: (message) {
+          if (mounted) setState(() => _logs.add(message));
+        },
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).removeCurrentSnackBar();
+      setState(() {
+        for (final item in _items) {
+          item.done.dispose();
+        }
+        _items
+          ..clear()
+          ..addAll(todos.map(TodoEntry.fromModel));
+      });
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Could not load todos. Try again.');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
 
   void _add() {
     final title = _input.text.trim();
     if (title.isEmpty) return;
 
-    setState(() => _items.add(Todo(title)));
+    setState(() => _items.add(TodoEntry(title)));
     _input.clear();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scroll.hasClients) return;
@@ -44,14 +92,13 @@ class _TodoScreenState extends State<TodoScreen> {
   // Lab 3, Task III - Bug 1 fixed: indices must stay below the length.
   int _countDone() {
     var done = 0;
-    // Bug <=; should be <
-    for (var i = 0; i <= _items.length; i++) {
-      done += _items[i].done.value ? 1 : 0; // breakpoint
+    for (var i = 0; i < _items.length; i++) {
+      done += _items[i].done.value ? 1 : 0;
     }
     return done;
   }
 
-  void _remove(Todo todo) {
+  void _remove(TodoEntry todo) {
     setState(() {
       _items.removeWhere((item) => item.id == todo.id);
       _removed.add(todo);
@@ -84,6 +131,7 @@ class _TodoScreenState extends State<TodoScreen> {
 
   @override
   void dispose() {
+    _cancel.cancel('Todo screen closed');
     _input.dispose();
     _scroll.dispose();
     for (final todo in [..._items, ..._removed]) {
@@ -98,6 +146,31 @@ class _TodoScreenState extends State<TodoScreen> {
       body: SafeArea(
         child: Column(
           children: [
+            Wrap(
+              spacing: 8,
+              children: [
+                TextButton.icon(
+                  onPressed: _loading ? null : () => _load(),
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Load todos'),
+                ),
+                TextButton(
+                  onPressed: _loading ? null : () => _load(demoFailure: true),
+                  child: const Text('Demo failed request'),
+                ),
+              ],
+            ),
+            if (_loading) const LinearProgressIndicator(),
+            if (_error != null)
+              Text(_error!, style: const TextStyle(color: Colors.red)),
+            if (_logs.isNotEmpty)
+              SizedBox(
+                height: 120,
+                child: ListView(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  children: _logs.map((line) => Text(line)).toList(),
+                ),
+              ),
             Padding(
               padding: const EdgeInsets.all(16),
               child: TextField(
@@ -114,7 +187,7 @@ class _TodoScreenState extends State<TodoScreen> {
             Expanded(
               child: _items.isEmpty
                   ? const Center(
-                      child: Text('No todos yet. Add your first task.'),
+                      child: Text('No todos yet. Tap Load todos or add your first task.'),
                     )
                   : ListView.builder(
                       controller: _scroll,
@@ -155,7 +228,7 @@ class _TodoScreenState extends State<TodoScreen> {
 class TodoTile extends StatelessWidget {
   const TodoTile({super.key, required this.todo});
 
-  final Todo todo;
+  final TodoEntry todo;
 
   @override
   Widget build(BuildContext context) {
