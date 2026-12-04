@@ -21,6 +21,13 @@ class Todo extends Equatable {
 
   Map<String, dynamic> toJson() => _$TodoToJson(this);
 
+  Todo copyWith({int? userId, int? id, String? title, bool? completed}) => Todo(
+    userId: userId ?? this.userId,
+    id: id ?? this.id,
+    title: title ?? this.title,
+    completed: completed ?? this.completed,
+  );
+
   @override
   List<Object?> get props => [userId, id, title, completed];
 }

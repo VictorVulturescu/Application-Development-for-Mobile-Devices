@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 
-import 'screens/todo_screen.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import 'todos/bloc/todo_bloc.dart';
+import 'todos/bloc/todo_event.dart';
+import 'todos/todo_repository.dart';
+import 'todos/screens/todo_screen.dart';
 
 import 'models/user.dart';
 import 'models/bank_account.dart';
@@ -16,10 +21,14 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'ADMD',
-      theme: ThemeData(colorSchemeSeed: Colors.blue),
-      home: const LabPage(),
+    return BlocProvider(
+      lazy: false,
+      create: (_) => TodoBloc(TodoRepository())..add(LoadTodos()),
+      child: MaterialApp(
+        title: 'ADMD',
+        theme: ThemeData(colorSchemeSeed: Colors.blue),
+        home: const LabPage(),
+      ),
     );
   }
 }

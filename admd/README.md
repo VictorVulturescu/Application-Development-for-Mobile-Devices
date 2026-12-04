@@ -39,9 +39,8 @@ The equality demo prints `true` for two separate todos with matching fields.
 
 ## Lab 4, Task II
 
-The Todo screen starts empty for the presentation. Tap **Load todos** to fetch
-`/todos` using Dio and the generated Todo model. Hot restart the app to start
-empty again; hot reload preserves the existing state.
+The app loads `/todos` on startup through TodoBloc (Lab 5 Task II).
+Tap **Load todos** to fetch the list again.
 Checkbox changes, additions, and swipe/Undo remain local and are reset by Load todos.
 Loading and errors appear above the list; Load todos also retries after a failure.
 
@@ -58,4 +57,56 @@ You can also verify the real endpoint from the terminal:
 
 ```sh
 dart run tool/fetch_todos.dart
+```
+
+
+## Lab 5, Task I: Cubit
+
+`lib/todos/cubit/todo_state.dart` holds immutable todos, loading, errors, and logs.
+Equatable compares states by value. `TodoCubit` owns load, add, toggle, remove,
+and Undo, and retains the Lab 4 API and retry demo. Closing the cubit cancels its
+request and guards against late emissions.
+
+Task I used `TodoCubit()..load()` above the app. Hot restart after this
+provider change. `lib/todos/screens/todo_screen.dart` renders with BlocBuilder
+and calls methods through `context.read<TodoCubit>()`. Its State keeps only input
+and scroll controllers, with no setState or ValueNotifier. `Todo.copyWith`
+creates a new model when toggling completion.
+
+Presentation: show automatic loading, add a task, toggle it, swipe and Undo.
+Then show the provider, Cubit methods, TodoState.props, and BlocBuilder.
+Run `flutter test test/todos/todo_cubit_test.dart` to demonstrate state equality,
+immutable updates, loading/failure handling, and safe close.
+
+
+## Lab 5, Task II: Bloc and repository
+
+The active app now provides `TodoBloc(TodoRepository())..add(LoadTodos())`.
+The Cubit files remain as the Task I reference. The screen uses
+`BlocBuilder<TodoBloc, TodoState>` and dispatches events with `.add(...)`.
+
+- `lib/todos/bloc/todo_event.dart`: LoadTodos, AddTodo, ToggleTodo, RemoveTodo,
+  plus UndoRemoveTodo and ForgetRemovedTodo for the existing snackbar behavior.
+- `lib/todos/bloc/todo_bloc.dart`: one `on<Event>` handler per action. No Dio
+  client or JSON parsing lives in the Bloc.
+- `lib/todos/todo_repository.dart`: wraps Lab 4's TodoApi and owns cancellation.
+  The existing HTTP/retry implementation stays in TodoApi behind this boundary.
+
+Hot restart after switching providers. The interface looks the same; show the
+checkbox callback dispatching `ToggleTodo(todo.id)`, its handler, and `emit`.
+Then show LoadTodos calling the repository. Add, toggle, swipe, Undo, and the
+failed-request retry demo still work. Changes are local until the next load.
+
+## Lab 5, Task III: bloc_test
+
+`test/todos/todo_bloc_test.dart` builds TodoBloc with a mocktail repository;
+no real repository or HTTP client is constructed. `act` dispatches AddTodo('Milk')
+then ToggleTodo(1). `expect` checks exactly two states in order: Milk unchecked,
+then Milk checked. `verifyNever` confirms these local edits never fetch data.
+bloc_test manages the Bloc's subscription and closes it after the test.
+
+Run live for the presentation from the `admd` directory:
+
+```sh
+flutter test test/todos/todo_bloc_test.dart
 ```
