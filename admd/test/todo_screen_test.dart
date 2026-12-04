@@ -1,4 +1,7 @@
 import 'package:admd/api/todo_api.dart';
+import 'package:admd/todos/bloc/todo_bloc.dart';
+import 'package:admd/todos/todo_repository.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:admd/models/todo.dart';
 import 'package:dio/dio.dart';
 import 'package:admd/screens/todo_screen.dart';
@@ -34,7 +37,10 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      MaterialApp(home: TodoScreen(api: LoadedTodoApi())),
+      BlocProvider(
+        create: (_) => TodoBloc(TodoRepository(api: LoadedTodoApi())),
+        child: const MaterialApp(home: TodoScreen()),
+      ),
     );
     await tester.pumpAndSettle();
     expect(find.text('Loaded task'), findsNothing);
@@ -64,10 +70,18 @@ void main() {
   testWidgets('Todo tab adds trimmed tasks and toggles them independently', (
     tester,
   ) async {
-    await tester.pumpWidget(MaterialApp(home: TodoScreen(api: EmptyTodoApi())));
+    await tester.pumpWidget(
+      BlocProvider(
+        create: (_) => TodoBloc(TodoRepository(api: EmptyTodoApi())),
+        child: const MaterialApp(home: TodoScreen()),
+      ),
+    );
     await tester.pumpAndSettle();
 
-    expect(find.text('No todos yet. Tap Load todos or add your first task.'), findsOneWidget);
+    expect(
+      find.text('No todos yet. Tap Load todos or add your first task.'),
+      findsOneWidget,
+    );
     await tester.enterText(find.byType(TextField), '   ');
     await tester.tap(find.byTooltip('Add todo'));
     await tester.pumpAndSettle();
@@ -102,7 +116,12 @@ void main() {
   testWidgets('Swipe and undo preserve row order and checked state', (
     tester,
   ) async {
-    await tester.pumpWidget(MaterialApp(home: TodoScreen(api: EmptyTodoApi())));
+    await tester.pumpWidget(
+      BlocProvider(
+        create: (_) => TodoBloc(TodoRepository(api: EmptyTodoApi())),
+        child: const MaterialApp(home: TodoScreen()),
+      ),
+    );
     await tester.pumpAndSettle();
     for (final title in ['First', 'Middle', 'Last']) {
       await tester.enterText(find.byType(TextField), title);
@@ -140,7 +159,10 @@ void main() {
       );
       await tester.pumpAndSettle();
     }
-    expect(find.text('No todos yet. Tap Load todos or add your first task.'), findsOneWidget);
+    expect(
+      find.text('No todos yet. Tap Load todos or add your first task.'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
     expect(find.text('Last'), findsOneWidget);
