@@ -96,3 +96,17 @@ Hot restart after switching providers. The interface looks the same; show the
 checkbox callback dispatching `ToggleTodo(todo.id)`, its handler, and `emit`.
 Then show LoadTodos calling the repository. Add, toggle, swipe, Undo, and the
 failed-request retry demo still work. Changes are local until the next load.
+
+## Lab 5, Task III: bloc_test
+
+`test/todos/todo_bloc_test.dart` builds TodoBloc with a mocktail repository;
+no real repository or HTTP client is constructed. `act` dispatches AddTodo('Milk')
+then ToggleTodo(1). `expect` checks exactly two states in order: Milk unchecked,
+then Milk checked. `verifyNever` confirms these local edits never fetch data.
+bloc_test manages the Bloc's subscription and closes it after the test.
+
+Run live for the presentation from the `admd` directory:
+
+```sh
+flutter test test/todos/todo_bloc_test.dart
+```
