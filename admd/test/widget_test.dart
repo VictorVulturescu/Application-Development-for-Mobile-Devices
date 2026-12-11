@@ -1,4 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:admd/todos/bloc/todo_bloc.dart';
+import 'package:admd/todos/todo_repository.dart';
 import 'package:admd/main.dart';
 import 'package:admd/models/user.dart';
 import 'package:admd/models/bank_account.dart';
@@ -62,7 +66,12 @@ void main() {
   testWidgets('Users and accounts display missing fields safely', (
     tester,
   ) async {
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(
+      BlocProvider(
+        create: (_) => TodoBloc(TodoRepository()),
+        child: const MaterialApp(home: LabPage()),
+      ),
+    );
     expect(find.text('Maria'), findsOneWidget);
     expect(find.textContaining('Age not specified'), findsOneWidget);
     await tester.tap(find.text('Accounts'));
