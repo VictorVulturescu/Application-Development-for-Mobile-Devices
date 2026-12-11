@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -13,28 +15,59 @@ import 'models/library.dart';
 import 'models/library_item.dart';
 import 'models/book.dart';
 import 'models/magazine.dart';
+import 'auth/auth_gate.dart';
+import 'auth/auth_service.dart';
+import 'firebase_options.dart';
 
-void main() => runApp(const MyApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  try {
+    final options = DefaultFirebaseOptions.currentPlatform;
+    await Firebase.initializeApp(options: options);
+    await GoogleSignIn.instance.initialize(clientId: options.iosClientId);
+    runApp(
+      MyApp(auth: AuthService(googleConfigured: options.iosClientId != null)),
+    );
+  } catch (error, stack) {
+    debugPrint('Authentication initialization failed: $error\n$stack');
+    runApp(
+      const MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: Text('Unable to start ADMD. Please restart the app.'),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  const MyApp({super.key, required this.auth});
+
+  final AuthService auth;
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      lazy: false,
-      create: (_) => TodoBloc(TodoRepository())..add(LoadTodos()),
-      child: MaterialApp(
-        title: 'ADMD',
-        theme: ThemeData(colorSchemeSeed: Colors.blue),
-        home: const LabPage(),
+    return MaterialApp(
+      title: 'ADMD',
+      theme: ThemeData(colorSchemeSeed: Colors.blue),
+      home: AuthGate(
+        auth: auth,
+        homeBuilder: (_) => BlocProvider(
+          lazy: false,
+          create: (_) => TodoBloc(TodoRepository())..add(LoadTodos()),
+          child: LabPage(auth: auth),
+        ),
       ),
     );
   }
 }
 
 class LabPage extends StatefulWidget {
-  const LabPage({super.key});
+  const LabPage({super.key, this.auth});
+
+  final AuthService? auth;
 
   @override
   State<LabPage> createState() => _LabPageState();
@@ -54,6 +87,25 @@ class _LabPageState extends State<LabPage> {
   String? titleQuery;
   String? authorQuery;
   String message = '';
+  bool _signingOut = false;
+
+  Future<void> _signOut() async {
+    if (_signingOut) return;
+    setState(() => _signingOut = true);
+    try {
+      await widget.auth!.signOut();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not fully sign out. Please try again.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _signingOut = false);
+    }
+  }
 
   @override
   void initState() {
@@ -114,6 +166,14 @@ class _LabPageState extends State<LabPage> {
       child: Scaffold(
         appBar: AppBar(
           title: const Text('ADMD'),
+          actions: [
+            if (widget.auth != null)
+              TextButton.icon(
+                onPressed: _signingOut ? null : _signOut,
+                icon: const Icon(Icons.logout),
+                label: Text(_signingOut ? 'Signing out…' : 'Sign out'),
+              ),
+          ],
           bottom: const TabBar(
             tabs: [
               Tab(text: 'Users'),

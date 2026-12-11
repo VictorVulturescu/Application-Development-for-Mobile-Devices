@@ -3,6 +3,50 @@
 Shared Flutter application for the Application Development for Mobile Devices labs.
 The lab 2 users, accounts, and library exercises are retained.
 
+## Lab 6, Task I: Firebase authentication (iOS)
+
+Startup initializes Firebase with `lib/firebase_options.dart` and initializes
+GoogleSignIn once before running the app. `lib/auth/auth_service.dart` wraps
+email/password registration, login, Google credentials, and sign-out. The login
+form has a sign-up toggle, validation, progress, and friendly errors. Failed
+credentials share one message so sign-in does not disclose registered emails.
+
+`AuthGate` listens to `authStateChanges()` and shows a loading screen until the
+first event. Signed-out users see Login; signed-in users see the existing four
+lab tabs with a Sign out action. The TodoBloc is created only inside the signed-in
+branch and disposed on logout. No cached `currentUser` or manual navigation is
+used. Task II will integrate this stream with the router.
+
+Firebase project: `admdlab6vv`; iOS bundle ID: `com.example.flutterLab2`.
+In Firebase Authentication, enable Email/Password and Google (choose a support
+email). After enabling Google, refresh the downloaded configuration and add the
+iOS OAuth client and callback scheme:
+
+```sh
+flutterfire configure --project=admdlab6vv --platforms=ios
+python3 tool/configure_google_ios.py
+```
+
+The Python helper reads the real CLIENT_ID and REVERSED_CLIENT_ID from
+`ios/Runner/GoogleService-Info.plist`, preserves other URL schemes, and updates
+`ios/Runner/Info.plist`. It refuses to write anything if the OAuth IDs are absent.
+Fully stop and rebuild the app after this native configuration change.
+
+Run on an iPhone Simulator with `flutter devices` followed by
+`flutter run -d <simulator-id>`. macOS desktop is not configured for Firebase.
+For presentation: register an email account, sign out, sign in with that account,
+demonstrate a generic failed-login error, then Google sign-in and sign-out.
+Confirm restart restores the Firebase session. The lab also requires Google
+sign-in on a real device; a simulator run alone does not verify that criterion.
+
+```sh
+flutter test test/auth/auth_test.dart
+```
+
+These tests cover auth-stream transitions, credential privacy, input validation,
+duplicate-submit prevention, Google cancellation, and clearing Firebase even if
+Google sign-out fails. Live provider and device checks require Firebase setup.
+
 ## Run
 
 ```sh

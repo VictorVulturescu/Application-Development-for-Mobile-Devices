@@ -58,6 +58,7 @@ class DefaultFirebaseOptions {
     messagingSenderId: '352453052018',
     projectId: 'admdlab6vv',
     storageBucket: 'admdlab6vv.firebasestorage.app',
+    iosClientId: '352453052018-cilthgmcip0n8lrp4no4d3e2tfjbpm45.apps.googleusercontent.com',
     iosBundleId: 'com.example.flutterLab2',
   );
 }
