@@ -70,6 +70,13 @@
 	<string>352453052018-cilthgmcip0n8lrp4no4d3e2tfjbpm45.apps.googleusercontent.com</string>
 	<key>FlutterDeepLinkingEnabled</key>
 	<true/>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>ADMD connects to the lab echo server on your local network to display live messages.</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

@@ -51,7 +51,7 @@ Google sign-out fails. Live provider and device checks require Firebase setup.
 
 The active app uses `MaterialApp.router` with `/login`, `/` (the existing Home
 tabs), and `/live`. Home's **Open live screen** icon pushes the Live destination;
-its Back action returns Home. Live is a placeholder until Task III adds WebSockets.
+its Back action returns Home. Task III now provides the live WebSocket screen.
 
 `lib/routing/app_router.dart` defines the local `GoRouterRefreshStream` adapter
 and router. The adapter listens to Firebase's `authStateChanges()`, tracks the
@@ -89,6 +89,67 @@ flutter test test/routing/app_router_test.dart
 Router tests use fake auth events and no Firebase or network calls. They check
 cold/warm deep links, restored sessions, login redirect loops, automatic sign-out,
 private back-stack removal, and fail-closed behavior on auth-stream errors.
+
+## Lab 6, Task III: WebSocket live screen
+
+`lib/live/live_screen.dart` connects in initState and disposes its connection and
+controllers when leaving the route. `LiveConnection` awaits `channel.ready`,
+listens for echoes, and retains the most recent 100 messages in memory. Sending
+writes to the socket sink; only a received echo adds a row. The newest message
+appears at the bottom, and the list can scroll to older messages. History survives
+reconnections on the same screen, but is cleared when leaving that screen.
+
+The banner shows Connecting, Live, or Disconnected. Sending is disabled until the
+handshake completes. A failed handshake or stream disconnect schedules a retry
+after 2 seconds; Retry now allows an immediate attempt. Handshakes time out after
+8 seconds. WebSocket pings every 5 seconds detect silent network loss, and
+returning to the foreground starts a fresh connection. Cleanup cancels timers
+and the stream subscription before closing the sink, and ignores late callbacks.
+
+The local Go echo server in `tool/echo_server/` follows the lab's Gorilla WebSocket
+example, adds error handling, and logs connections, received/echoed messages, and
+disconnects. It echoes only to the sender; it does not broadcast to other clients.
+If Go is missing, install it once with `brew install go`. In a separate terminal,
+starting from `admd/`:
+
+```sh
+cd tool/echo_server
+go mod tidy
+go run .
+```
+
+Keep this terminal open while using Live. Stop with Ctrl+C. Port 8080 must be free.
+The default endpoint is `ws://localhost:8080/echo` for iPhone Simulator and
+`ws://10.0.2.2:8080/echo` for Android Emulator. iOS permits local networking through
+Info.plist and has a local-network permission description for physical devices.
+Fully rebuild after this native settings change.
+
+On a physical iPhone, use your Mac's LAN IP (same Wi-Fi), allow local-network
+access if prompted, and allow the server through the Mac firewall if needed:
+
+```sh
+flutter run -d <iphone-id> --dart-define=LIVE_WS_URL=ws://<mac-lan-ip>:8080/echo
+```
+
+Presentation checks, with the server running:
+
+1. Sign in, open Live, wait for the Live banner, send a message, and observe its
+   echo immediately without refresh. The server logs both receive and echo.
+2. Leave Live and check the server logs a disconnect. Reopen to create a fresh
+   connection; leaving during Connecting should also clean up safely.
+3. Stop the server: the banner changes to Disconnected and retries. Restart it:
+   the screen reconnects without navigation or refresh; send another message.
+4. On a physical device, toggle airplane mode, then restore Wi-Fi. Allow the ping
+   timeout, connection timeout, and retry delay to elapse; the banner should
+   eventually return to Live. Simulator loopback is not a real airplane-mode test.
+
+```sh
+flutter test test/live/live_connection_test.dart
+```
+
+Automated tests cover readiness, bounded history, send behavior, failed
+handshakes, reconnection, timeouts, canceled retries, and late events after
+disposal. The app/device and Go server checks are separate manual validations.
 
 ## Run
 
