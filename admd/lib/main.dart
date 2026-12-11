@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:go_router/go_router.dart';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -15,9 +16,11 @@ import 'models/library.dart';
 import 'models/library_item.dart';
 import 'models/book.dart';
 import 'models/magazine.dart';
-import 'auth/auth_gate.dart';
+import 'auth/login_screen.dart';
 import 'auth/auth_service.dart';
 import 'firebase_options.dart';
+import 'routing/app_router.dart';
+import 'live/live_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -42,23 +45,53 @@ Future<void> main() async {
   }
 }
 
-class MyApp extends StatelessWidget {
+class MyApp extends StatefulWidget {
   const MyApp({super.key, required this.auth});
 
   final AuthService auth;
 
   @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> {
+  late final GoRouterRefreshStream _authChanges;
+  late final GoRouter _router;
+
+  @override
+  void initState() {
+    super.initState();
+    _authChanges = GoRouterRefreshStream(widget.auth.authStateChanges());
+    _router = createAppRouter(
+      authChanges: _authChanges,
+      loginBuilder: (_) => LoginScreen(auth: widget.auth),
+      homeBuilder: (_) => BlocProvider(
+        lazy: false,
+        create: (_) => TodoBloc(TodoRepository())..add(LoadTodos()),
+        child: LabPage(auth: widget.auth),
+      ),
+      liveBuilder: (_) => const LiveScreen(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _router.dispose();
+    _authChanges.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return MaterialApp.router(
       title: 'ADMD',
       theme: ThemeData(colorSchemeSeed: Colors.blue),
-      home: AuthGate(
-        auth: auth,
-        homeBuilder: (_) => BlocProvider(
-          lazy: false,
-          create: (_) => TodoBloc(TodoRepository())..add(LoadTodos()),
-          child: LabPage(auth: auth),
-        ),
+      routerConfig: _router,
+      builder: (context, child) => ListenableBuilder(
+        listenable: _authChanges,
+        builder: (context, _) => _authChanges.isReady
+            ? child ?? const SizedBox.shrink()
+            : const Scaffold(body: Center(child: CircularProgressIndicator())),
       ),
     );
   }
@@ -167,6 +200,12 @@ class _LabPageState extends State<LabPage> {
         appBar: AppBar(
           title: const Text('ADMD'),
           actions: [
+            if (widget.auth != null)
+              IconButton(
+                tooltip: 'Open live screen',
+                icon: const Icon(Icons.sensors),
+                onPressed: () => context.push('/live'),
+              ),
             if (widget.auth != null)
               TextButton.icon(
                 onPressed: _signingOut ? null : _signOut,

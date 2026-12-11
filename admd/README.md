@@ -11,11 +11,11 @@ email/password registration, login, Google credentials, and sign-out. The login
 form has a sign-up toggle, validation, progress, and friendly errors. Failed
 credentials share one message so sign-in does not disclose registered emails.
 
-`AuthGate` listens to `authStateChanges()` and shows a loading screen until the
+Task I's `AuthGate` listens to `authStateChanges()` and shows a loading screen until the
 first event. Signed-out users see Login; signed-in users see the existing four
 lab tabs with a Sign out action. The TodoBloc is created only inside the signed-in
 branch and disposed on logout. No cached `currentUser` or manual navigation is
-used. Task II will integrate this stream with the router.
+used. Task II now uses the router below; `AuthGate` remains as the Task I reference.
 
 Firebase project: `admdlab6vv`; iOS bundle ID: `com.example.flutterLab2`.
 In Firebase Authentication, enable Email/Password and Google (choose a support
@@ -46,6 +46,49 @@ flutter test test/auth/auth_test.dart
 These tests cover auth-stream transitions, credential privacy, input validation,
 duplicate-submit prevention, Google cancellation, and clearing Firebase even if
 Google sign-out fails. Live provider and device checks require Firebase setup.
+
+## Lab 6, Task II: Protected routing
+
+The active app uses `MaterialApp.router` with `/login`, `/` (the existing Home
+tabs), and `/live`. Home's **Open live screen** icon pushes the Live destination;
+its Back action returns Home. Live is a placeholder until Task III adds WebSockets.
+
+`lib/routing/app_router.dart` defines the local `GoRouterRefreshStream` adapter
+and router. The adapter listens to Firebase's `authStateChanges()`, tracks the
+latest stream-derived sign-in status, and notifies `refreshListenable` on every
+event. The redirect waits for the first auth event before resolving startup or a
+cold deep link. Signed-out visits to private paths go to `/login`; signed-in
+visits to `/login` go to `/`. Returning `null` allows valid routes without loops.
+Home's sign-out button only calls the auth service; the stream triggers routing.
+Sign-out on Live also replaces the private back stack. The router and its auth
+subscription are disposed with the app.
+
+The iOS Info.plist registers the `admd` URL scheme alongside Google's callback
+scheme, and enables Flutter deep linking. Fully stop and rebuild after this
+native change. Build and launch the app yourself, then verify:
+
+1. Sign in with email/password, open Live, and return Home.
+2. Sign out from Home: Login appears automatically.
+3. While signed out, open the deep link from another terminal:
+
+   ```sh
+   xcrun simctl openurl booted 'admd://app/live'
+   ```
+
+   Login must remain visible; Live must not appear. Sign in from Login and confirm
+   Home opens (the lab expects `/`, rather than resuming `/live`).
+4. While signed in, open the same deep link: Live should appear. Its Back action
+   returns Home even when launched directly.
+5. Also test the deep link with the app terminated, both with and without a saved
+   session, to check Firebase session restoration.
+
+```sh
+flutter test test/routing/app_router_test.dart
+```
+
+Router tests use fake auth events and no Firebase or network calls. They check
+cold/warm deep links, restored sessions, login redirect loops, automatic sign-out,
+private back-stack removal, and fail-closed behavior on auth-stream errors.
 
 ## Run
 

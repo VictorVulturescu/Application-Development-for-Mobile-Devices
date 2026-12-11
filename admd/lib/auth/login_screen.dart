@@ -37,7 +37,7 @@ class _LoginScreenState extends State<LoginScreen> {
       } else {
         await widget.auth.signIn(_email.text, _password.text);
       }
-      // AuthGate reacts to Firebase's stream; no manual navigation is needed.
+      // The router reacts to Firebase's stream; no manual navigation is needed.
     } on FirebaseAuthException catch (error) {
       if (mounted) {
         setState(
